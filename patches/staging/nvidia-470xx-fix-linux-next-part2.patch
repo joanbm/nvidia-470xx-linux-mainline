@@ -1,0 +1,60 @@
+From 8845b25b583d96bfd97c5a41fdc5dc23b1b6819c Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Joan=20Bruguera=20Mic=C3=B3?= <joanbrugueram@gmail.com>
+Date: Sun, 22 Nov 2026 12:22:10 +0000
+Subject: [PATCH 2/2] Tentative fix for NVIDIA 470.256.02 driver for Linux
+ Next-20261120 (minor changes)
+
+---
+ nvidia-drm/nvidia-dma-fence-helper.h | 6 +++++-
+ nvidia-drm/nvidia-drm-connector.c    | 7 ++++++-
+ 2 files changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/nvidia-drm/nvidia-dma-fence-helper.h b/nvidia-drm/nvidia-dma-fence-helper.h
+index 6221bf2..a884477 100644
+--- a/nvidia-drm/nvidia-dma-fence-helper.h
++++ b/nvidia-drm/nvidia-dma-fence-helper.h
+@@ -39,6 +39,7 @@
+ #else
+ #include <linux/dma-fence.h>
+ #endif
++#include <linux/version.h>
+ 
+ #if defined(NV_LINUX_FENCE_H_PRESENT)
+ typedef struct fence nv_dma_fence_t;
+@@ -112,8 +113,11 @@ nv_dma_fence_init(nv_dma_fence_t *fence,
+                   spinlock_t *lock, u64 context, unsigned seqno) {
+ #if defined(NV_LINUX_FENCE_H_PRESENT)
+     fence_init(fence, ops, lock, context, seqno);
+-#else
++#elif LINUX_VERSION_CODE < KERNEL_VERSION(999, 0, 0)
+     dma_fence_init(fence, ops, lock, context, seqno);
++#else
++    // Rel. commit "dma-buf: dma-fence: Add flags parameter to dma_fence_init()" (Philipp Stanner, 18 Nov 2026)
++    dma_fence_init(fence, ops, lock, context, seqno, 0);
+ #endif
+ }
+ 
+diff --git a/nvidia-drm/nvidia-drm-connector.c b/nvidia-drm/nvidia-drm-connector.c
+index c35c9ec..df624e0 100644
+--- a/nvidia-drm/nvidia-drm-connector.c
++++ b/nvidia-drm/nvidia-drm-connector.c
+@@ -223,10 +223,15 @@ static struct drm_connector_funcs nv_connector_funcs = {
+     .dpms                   = drm_atomic_helper_connector_dpms,
+ #endif
+     .destroy                = nv_drm_connector_destroy,
+-    .reset                  = drm_atomic_helper_connector_reset,
+     .force                  = __nv_drm_connector_force,
+     .detect                 = nv_drm_connector_detect,
+     .fill_modes             = drm_helper_probe_single_connector_modes,
++// Rel. commit. "drm/connector: Remove __drm_atomic_helper_connector_reset()" (Maxime Ripard, 30 Oct 2026)
++#if LINUX_VERSION_CODE < KERNEL_VERSION(999, 0, 0)
++    .reset                  = drm_atomic_helper_connector_reset,
++#else
++    .atomic_create_state    = drm_atomic_helper_connector_create_state,
++#endif
+     .atomic_duplicate_state = drm_atomic_helper_connector_duplicate_state,
+     .atomic_destroy_state   = drm_atomic_helper_connector_destroy_state,
+ };
+-- 
+2.56.1
+
