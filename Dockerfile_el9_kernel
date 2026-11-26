@@ -1,6 +1,6 @@
-# Test the build against the EL9.8's kernel
+# Test the build against the EL9.9's kernel
 # https://github.com/orgs/AlmaLinux/packages/container/package/9-base
-FROM ghcr.io/almalinux/9-base:9.8
+FROM ghcr.io/almalinux/9-base:9.9
 
 RUN dnf -y update --allowerasing \
     && dnf -y install --setopt=install_weak_deps=False \

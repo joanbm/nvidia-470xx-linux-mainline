@@ -22,6 +22,7 @@ pwd
 echo "$0: SCRIPTPATH=$SCRIPTPATH"
 apply_patch el9_7.patch
 apply_patch el9_8.patch
+apply_patch el9_9.patch
 
 echo "$0: DONE"
 date
