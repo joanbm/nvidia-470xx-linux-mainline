@@ -1,0 +1,165 @@
+From 855b60331fafbdb06aeffae5c7f363efc5dd9dae Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Joan=20Bruguera=20Mic=C3=B3?= <joanbrugueram@gmail.com>
+Date: Sat, 28 Nov 2026 23:48:32 +0000
+Subject: [PATCH] Tentative fix for NVIDIA 470.256.02 driver for Linux
+ Next-20261127 (PAT changes)
+
+---
+ nvidia/nv-pat.c | 73 +++++++++++++++++++++++++++++--------------------
+ 1 file changed, 44 insertions(+), 29 deletions(-)
+
+diff --git a/nvidia/nv-pat.c b/nvidia/nv-pat.c
+index f1c244e..a4a8efa 100644
+--- a/nvidia/nv-pat.c
++++ b/nvidia/nv-pat.c
+@@ -34,14 +34,33 @@ int nv_pat_mode = NV_PAT_MODE_DISABLED;
+ #endif
+ 
+ 
+-#define NV_READ_PAT_ENTRIES(pat1, pat2)   rdmsr(0x277, (pat1), (pat2))
+-#define NV_WRITE_PAT_ENTRIES(pat1, pat2)  wrmsr(0x277, (pat1), (pat2))
+-#define NV_PAT_ENTRY(pat, index) \
+-    (((pat) & (0xff << ((index)*8))) >> ((index)*8))
++static inline u64 nv_read_pat_entries(void) {
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(999, 0, 0)
++    // Rel. commit "x86/msr: Remove unused rdmsr()" (Juergen Gross, 16 Nov 2026)
++    return rdmsrq(0x277);
++#else
++    struct msr pat;
++    rdmsr(0x277, pat.l, pat.h);
++    return pat.q;
++#endif
++}
++
++static inline void nv_write_pat_entries(u64 pat) {
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(999, 0, 0)
++    // Rel. commit "x86/msr: Remove unused wrmsr()" (Juergen Gross, 16 Nov 2026)
++    wrmsrq(0x277, pat);
++#else
++    struct msr patr;
++    patr.q = pat;
++    wrmsr(0x277, patr.l, patr.h);
++#endif
++}
++
++#define NV_PAT_ENTRY(pat, index) (((pat) >> ((index)*8)) & 0xff)
+ 
+ #if NV_ENABLE_BUILTIN_PAT_SUPPORT
+ 
+-static unsigned long orig_pat1, orig_pat2;
++static u64 orig_pat;
+ 
+ static inline void nv_disable_caches(unsigned long *cr4)
+ {
+@@ -64,7 +83,8 @@ static inline void nv_enable_caches(unsigned long cr4)
+ 
+ static void nv_setup_pat_entries(void *info)
+ {
+-    unsigned long pat1, pat2, cr4;
++    u64 pat;
++    unsigned long cr4;
+     unsigned long eflags;
+ 
+ #if defined(NV_ENABLE_HOTPLUG_CPU)
+@@ -77,12 +97,12 @@ static void nv_setup_pat_entries(void *info)
+     NV_CLI();
+     nv_disable_caches(&cr4);
+ 
+-    NV_READ_PAT_ENTRIES(pat1, pat2);
++    pat = nv_read_pat_entries();
+ 
+-    pat1 &= 0xffff00ff;
+-    pat1 |= 0x00000100;
++    pat &= 0xffffffffffff00ffULL;
++    pat |= 0x0000000000000100ULL;
+ 
+-    NV_WRITE_PAT_ENTRIES(pat1, pat2);
++    nv_write_pat_entries(pat);
+ 
+     nv_enable_caches(cr4);
+     NV_RESTORE_FLAGS(eflags);
+@@ -103,7 +123,7 @@ static void nv_restore_pat_entries(void *info)
+     NV_CLI();
+     nv_disable_caches(&cr4);
+ 
+-    NV_WRITE_PAT_ENTRIES(orig_pat1, orig_pat2);
++    nv_write_pat_entries(orig_pat);
+ 
+     nv_enable_caches(cr4);
+     NV_RESTORE_FLAGS(eflags);
+@@ -166,28 +186,28 @@ nvidia_cpu_online(unsigned int cpu)
+ 
+ static int nv_enable_builtin_pat_support(void)
+ {
+-    unsigned long pat1, pat2;
++    u64 pat;
+ 
+-    NV_READ_PAT_ENTRIES(orig_pat1, orig_pat2);
+-    nv_printf(NV_DBG_SETUP, "saved orig pats as 0x%lx 0x%lx\n", orig_pat1, orig_pat2);
++    orig_pat = nv_read_pat_entries();
++    nv_printf(NV_DBG_SETUP, "saved orig pats as 0x%llx\n", orig_pat);
+ 
+     on_each_cpu(nv_setup_pat_entries, NULL, 1);
+ 
+-    NV_READ_PAT_ENTRIES(pat1, pat2);
+-    nv_printf(NV_DBG_SETUP, "changed pats to 0x%lx 0x%lx\n", pat1, pat2);
++    pat = nv_read_pat_entries();
++    nv_printf(NV_DBG_SETUP, "changed pats to 0x%llx\n", pat);
+     return 1;
+ }
+ 
+ static void nv_disable_builtin_pat_support(void)
+ {
+-    unsigned long pat1, pat2;
++    u64 pat;
+ 
+     on_each_cpu(nv_restore_pat_entries, NULL, 1);
+ 
+     nv_pat_mode = NV_PAT_MODE_DISABLED;
+ 
+-    NV_READ_PAT_ENTRIES(pat1, pat2);
+-    nv_printf(NV_DBG_SETUP, "restored orig pats as 0x%lx 0x%lx\n", pat1, pat2);
++    pat = nv_read_pat_entries();
++    nv_printf(NV_DBG_SETUP, "restored orig pats as 0x%llx\n", pat);
+ }
+ 
+ static int
+@@ -335,7 +355,8 @@ static void nvidia_unregister_cpu_hotplug_notifier(void)
+ 
+ static int nv_determine_pat_mode(void)
+ {
+-    unsigned int pat1, pat2, i;
++    u64 pat;
++    unsigned int i;
+     NvU8 PAT_WC_index;
+ 
+     if (!test_bit(X86_FEATURE_PAT,
+@@ -352,22 +373,16 @@ static int nv_determine_pat_mode(void)
+         }
+     }
+ 
+-    NV_READ_PAT_ENTRIES(pat1, pat2);
++    pat = nv_read_pat_entries();
+     PAT_WC_index = 0xf;
+ 
+-    for (i = 0; i < 4; i++)
++    for (i = 0; i < 8; i++)
+     {
+-        if (NV_PAT_ENTRY(pat1, i) == 0x01)
++        if (NV_PAT_ENTRY(pat, i) == 0x01)
+         {
+             PAT_WC_index = i;
+             break;
+         }
+-
+-        if (NV_PAT_ENTRY(pat2, i) == 0x01)
+-        {
+-            PAT_WC_index = (i + 4);
+-            break;
+-        }
+     }
+ 
+     if (PAT_WC_index == 1)
+-- 
+2.56.1
+
