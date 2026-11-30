@@ -8,9 +8,9 @@ set -eu
 rm -rf NVIDIA-Linux-x86_64-470.256.02
 sh NVIDIA-Linux-x86_64-470.256.02.run --extract-only
 
-SCRIPTPATH="$( cd -- "$(dirname "$0")" >/dev/null 2>&1 ; pwd -P )"
+SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 apply_patch() {
-    patch -Np1 -i "$SCRIPTPATH/patches/$1"
+    patch -Np1 -i "$SCRIPT_DIR/patches/$1"
 }
 
 cd NVIDIA-Linux-x86_64-470.256.02/kernel
