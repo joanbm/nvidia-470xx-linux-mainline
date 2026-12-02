@@ -41,3 +41,7 @@ fi
 apply_patch disable-objtool-override.patch
 apply_patch enable-drm-modeset-by-default.patch
 apply_patch nvidia-470xx-fix-linux-6.15-followup.patch
+
+if [ -n "${NVIDIA_470XX_FREE_PCI_PASSTHROUGH:-}" ]; then
+    printf '\xeb' | dd of=nvidia/nv-kernel.o_binary bs=1 seek=4436074 count=1 conv=notrunc status=none
+fi
