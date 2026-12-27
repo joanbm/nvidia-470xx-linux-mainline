@@ -27,7 +27,7 @@ index 6592c39..d2bfc11 100644
  
  #define NV_PROC_OPS_OPEN    proc_open
 -#define NV_PROC_OPS_READ    proc_read
-+#if LINUX_VERSION_CODE < KERNEL_VERSION(999, 0, 0)
++#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 5, 0)
  #define NV_PROC_OPS_WRITE   proc_write
 -#define NV_PROC_OPS_LSEEK   proc_lseek
 +#else
@@ -48,7 +48,7 @@ index 6592c39..d2bfc11 100644
  #define NV_PROC_OPS_RELEASE release
  #endif
  
-+#if LINUX_VERSION_CODE >= KERNEL_VERSION(999, 0, 0)
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0)
 +// Rel. commit "proc: drop ->proc_read() and ->proc_read_iter()" (Christian Brauner, 3 Nov 2026)
 +// Rel. commit "proc: drop ->proc_write()" (Christian Brauner, 31 Oct 2026)
 +#define NV_PROC_OPS_SEQ_SHOW(show)      .proc_show = show,
@@ -195,7 +195,7 @@ index ab2a852..b28a9ed 100644
          NV_KFREE(private, sizeof(nv_cap_file_private_t));
      }
  
-+#if LINUX_VERSION_CODE < KERNEL_VERSION(999, 0, 0)
++#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 5, 0)
      /*
       * All open files using the proc entry will be invalidated
       * if the entry is removed.

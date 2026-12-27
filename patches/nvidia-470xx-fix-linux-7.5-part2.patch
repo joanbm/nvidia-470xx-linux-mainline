@@ -26,7 +26,7 @@ index 6221bf2..a884477 100644
  #if defined(NV_LINUX_FENCE_H_PRESENT)
      fence_init(fence, ops, lock, context, seqno);
 -#else
-+#elif LINUX_VERSION_CODE < KERNEL_VERSION(999, 0, 0)
++#elif LINUX_VERSION_CODE < KERNEL_VERSION(7, 5, 0)
      dma_fence_init(fence, ops, lock, context, seqno);
 +#else
 +    // Rel. commit "dma-buf: dma-fence: Add flags parameter to dma_fence_init()" (Philipp Stanner, 18 Nov 2026)
@@ -47,7 +47,7 @@ index c35c9ec..df624e0 100644
      .detect                 = nv_drm_connector_detect,
      .fill_modes             = drm_helper_probe_single_connector_modes,
 +// Rel. commit. "drm/connector: Remove __drm_atomic_helper_connector_reset()" (Maxime Ripard, 30 Oct 2026)
-+#if LINUX_VERSION_CODE < KERNEL_VERSION(999, 0, 0)
++#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 5, 0)
 +    .reset                  = drm_atomic_helper_connector_reset,
 +#else
 +    .atomic_create_state    = drm_atomic_helper_connector_create_state,

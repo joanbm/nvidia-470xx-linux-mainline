@@ -21,7 +21,7 @@ index f1c244e..a4a8efa 100644
 -#define NV_PAT_ENTRY(pat, index) \
 -    (((pat) & (0xff << ((index)*8))) >> ((index)*8))
 +static inline u64 nv_read_pat_entries(void) {
-+#if LINUX_VERSION_CODE >= KERNEL_VERSION(999, 0, 0)
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0)
 +    // Rel. commit "x86/msr: Remove unused rdmsr()" (Juergen Gross, 16 Nov 2026)
 +    return rdmsrq(0x277);
 +#else
@@ -32,7 +32,7 @@ index f1c244e..a4a8efa 100644
 +}
 +
 +static inline void nv_write_pat_entries(u64 pat) {
-+#if LINUX_VERSION_CODE >= KERNEL_VERSION(999, 0, 0)
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0)
 +    // Rel. commit "x86/msr: Remove unused wrmsr()" (Juergen Gross, 16 Nov 2026)
 +    wrmsrq(0x277, pat);
 +#else
